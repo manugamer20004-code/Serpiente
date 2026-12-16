@@ -7,12 +7,18 @@ const metas = document.querySelectorAll(".metas li");
 const menu = document.getElementById("menu");
 const menuTitulo = document.getElementById("menu-titulo");
 const menuTexto = document.getElementById("menu-texto");
-const btnReiniciar = document.getElementById("btn-reiniciar");
-const btnSalir = document.getElementById("btn-salir");
+const menuBotones = document.getElementById("menu-botones");
 
 const CELDA = 20;
 const CELDAS = canvas.width / CELDA;
-const VELOCIDAD = 150; // milisegundos entre pasos
+
+// velocidad: milisegundos entre pasos (menos = más rápido)
+const MODOS = {
+  infinito: { nombre: "Modo infinito", velocidad: 150, atraviesa: false, obstaculos: 0 },
+  facil: { nombre: "Fácil", velocidad: 180, atraviesa: true, obstaculos: 0 },
+  normal: { nombre: "Normal", velocidad: 130, atraviesa: false, obstaculos: 0 },
+  dificil: { nombre: "Difícil", velocidad: 90, atraviesa: false, obstaculos: 12 }
+};
 
 const TECLAS = {
   ArrowUp: { x: 0, y: -1 },
@@ -21,30 +27,92 @@ const TECLAS = {
   ArrowRight: { x: 1, y: 0 }
 };
 
-let serpiente, direccion, siguienteDireccion, comida;
-let puntos, enMarcha, terminado;
+let modo, serpiente, direccion, siguienteDireccion, comida, obstaculos;
+let puntos, mejor, enMarcha, terminado, reloj, audio;
 let particulas = [];
-let mejor = leerMejor();
-let audio;
 
-// Las metas ya logradas en otras partidas salen abiertas
-metas.forEach(meta => {
-  if (mejor >= Number(meta.dataset.meta)) abrirMeta(meta);
-});
+// ---------- Menús ----------
 
-function reiniciar() {
+function mostrarMenu(titulo, texto, botones) {
+  menuTitulo.textContent = titulo;
+  menuTexto.textContent = texto;
+  menuBotones.innerHTML = "";
+
+  botones.forEach(({ etiqueta, accion, principal }) => {
+    const boton = document.createElement("button");
+    boton.textContent = etiqueta;
+    if (!principal) boton.className = "secundario";
+    boton.addEventListener("click", accion);
+    menuBotones.appendChild(boton);
+  });
+
+  menu.hidden = false;
+  const destacado = menuBotones.querySelector("button:not(.secundario)");
+  if (destacado) destacado.focus();
+}
+
+function menuInicial() {
+  instrucciones.textContent = "Elige cómo quieres jugar";
+  mostrarMenu("¿A qué jugamos?", "Bate tu récord", [
+    { etiqueta: "Niveles", accion: menuNiveles, principal: true },
+    { etiqueta: "Modo infinito", accion: () => iniciar("infinito") }
+  ]);
+}
+
+function menuNiveles() {
+  const botones = ["facil", "normal", "dificil"].map(id => ({
+    etiqueta: `${MODOS[id].nombre} · récord ${leerMejor(id)}`,
+    accion: () => iniciar(id),
+    principal: id === "facil"
+  }));
+  botones.push({ etiqueta: "Volver", accion: menuInicial });
+  mostrarMenu("Niveles", "Elige la dificultad", botones);
+}
+
+function menuFinal() {
+  const infinito = modo === "infinito";
+  mostrarMenu("¡Has chocado!", `Has cazado ${puntos} luciérnagas`, [
+    { etiqueta: "Modo infinito", accion: () => iniciar("infinito"), principal: infinito },
+    { etiqueta: "Niveles", accion: menuNiveles, principal: !infinito },
+    { etiqueta: "Dejar de jugar", accion: despedida }
+  ]);
+}
+
+function despedida() {
+  instrucciones.textContent = "Gracias por jugar";
+  mostrarMenu("¡Hasta pronto!", "Vuelve cuando quieras", [
+    { etiqueta: "Volver al menú", accion: menuInicial, principal: true }
+  ]);
+}
+
+// ---------- Partida ----------
+
+function prepararPartida(id) {
+  modo = id;
   serpiente = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
   direccion = { x: 1, y: 0 };
   siguienteDireccion = direccion;
+  obstaculos = [];
+  crearObstaculos(MODOS[id].obstaculos);
   comida = crearComida();
   puntos = 0;
-  enMarcha = false;
-  terminado = false;
+  mejor = leerMejor(id);
   particulas = [];
   textoPuntos.textContent = puntos;
   textoMejor.textContent = mejor;
-  instrucciones.textContent = "Pulsa una flecha para empezar";
+}
+
+function iniciar(id) {
+  prepararPartida(id);
+  enMarcha = false;
+  terminado = false;
   menu.hidden = true;
+  instrucciones.textContent = `${MODOS[id].nombre}: pulsa una flecha para empezar`;
+
+  clearInterval(reloj); // evita que se acumulen velocidades
+  reloj = setInterval(() => {
+    if (enMarcha) mover();
+  }, MODOS[id].velocidad);
 }
 
 document.addEventListener("keydown", evento => {
@@ -60,17 +128,7 @@ document.addEventListener("keydown", evento => {
   if (nueva !== siguienteDireccion) crearParticulas();
   siguienteDireccion = nueva;
   enMarcha = true;
-  instrucciones.textContent = "¡Caza luciérnagas!";
-});
-
-btnReiniciar.addEventListener("click", reiniciar);
-
-btnSalir.addEventListener("click", () => {
-  menuTitulo.textContent = "¡Hasta pronto!";
-  menuTexto.textContent = `Tu mejor puntuación: ${mejor}`;
-  instrucciones.textContent = "Gracias por jugar";
-  btnSalir.hidden = true;
-  btnReiniciar.focus();
+  instrucciones.textContent = `${MODOS[modo].nombre}: ¡caza luciérnagas!`;
 });
 
 function mover() {
@@ -80,14 +138,17 @@ function mover() {
     y: serpiente[0].y + direccion.y
   };
 
+  if (MODOS[modo].atraviesa) {
+    cabeza.x = (cabeza.x + CELDAS) % CELDAS;
+    cabeza.y = (cabeza.y + CELDAS) % CELDAS;
+  }
+
   const chocaPared =
     cabeza.x < 0 || cabeza.x >= CELDAS || cabeza.y < 0 || cabeza.y >= CELDAS;
   // La cola no cuenta porque se aparta en este mismo paso
-  const chocaCuerpo = serpiente
-    .slice(0, -1)
-    .some(p => p.x === cabeza.x && p.y === cabeza.y);
+  const chocaCuerpo = ocupa(serpiente.slice(0, -1), cabeza);
 
-  if (chocaPared || chocaCuerpo) {
+  if (chocaPared || chocaCuerpo || ocupa(obstaculos, cabeza)) {
     morir();
     return;
   }
@@ -104,13 +165,10 @@ function mover() {
 function morir() {
   enMarcha = false;
   terminado = true;
+  clearInterval(reloj);
   crearParticulas();
-  menuTitulo.textContent = "¡Has chocado!";
-  menuTexto.textContent = `Has cazado ${puntos} luciérnagas`;
   instrucciones.textContent = "Fin de la partida";
-  btnSalir.hidden = false;
-  menu.hidden = false;
-  btnReiniciar.focus(); // con Enter se empieza otra vez
+  menuFinal();
 }
 
 function sumarPunto() {
@@ -127,6 +185,40 @@ function sumarPunto() {
   crearParticulas();
   comida = crearComida();
 }
+
+// ---------- Tablero ----------
+
+function ocupa(lista, celda) {
+  return lista.some(p => p.x === celda.x && p.y === celda.y);
+}
+
+function celdasLibres() {
+  const libres = [];
+  for (let x = 0; x < CELDAS; x++) {
+    for (let y = 0; y < CELDAS; y++) {
+      const celda = { x, y };
+      if (!ocupa(serpiente, celda) && !ocupa(obstaculos, celda)) libres.push(celda);
+    }
+  }
+  return libres;
+}
+
+function alAzar(lista) {
+  return lista[Math.floor(Math.random() * lista.length)];
+}
+
+function crearComida() {
+  return alAzar(celdasLibres());
+}
+
+function crearObstaculos(cantidad) {
+  for (let i = 0; i < cantidad; i++) {
+    // Deja libre la zona donde empieza la serpiente
+    obstaculos.push(alAzar(celdasLibres().filter(c => Math.abs(c.y - 10) > 1)));
+  }
+}
+
+// ---------- Récords ----------
 
 function abrirMeta(meta) {
   meta.textContent = meta.textContent.replace("🔒", "🏆");
@@ -163,19 +255,14 @@ function tocarMelodia() {
   });
 }
 
-function crearComida() {
-  const libres = [];
-  for (let x = 0; x < CELDAS; x++) {
-    for (let y = 0; y < CELDAS; y++) {
-      if (!serpiente.some(p => p.x === x && p.y === y)) libres.push({ x, y });
-    }
-  }
-  return libres[Math.floor(Math.random() * libres.length)];
+// El modo infinito conserva el nombre antiguo para no perder tu récord
+function claveRecord(id) {
+  return id === "infinito" ? "mejorSerpiente" : `mejorSerpiente-${id}`;
 }
 
-function leerMejor() {
+function leerMejor(id) {
   try {
-    return Number(localStorage.getItem("mejorSerpiente")) || 0;
+    return Number(localStorage.getItem(claveRecord(id))) || 0;
   } catch {
     return 0;
   }
@@ -183,11 +270,13 @@ function leerMejor() {
 
 function guardarMejor() {
   try {
-    localStorage.setItem("mejorSerpiente", mejor);
+    localStorage.setItem(claveRecord(modo), mejor);
   } catch {
     // si el navegador no deja guardar, el juego sigue igual
   }
 }
+
+// ---------- Dibujo ----------
 
 function dibujarTablero() {
   ctx.fillStyle = "#111827";
@@ -209,9 +298,18 @@ function dibujarTablero() {
   }
 }
 
+function dibujarObstaculos() {
+  ctx.fillStyle = "#f87171";
+  obstaculos.forEach(o => {
+    ctx.beginPath();
+    ctx.roundRect(o.x * CELDA + 2, o.y * CELDA + 2, CELDA - 4, CELDA - 4, 3);
+    ctx.fill();
+  });
+}
+
 function dibujarComida() {
   if (!comida) return;
-  const brillo = (Math.sin(Date.now() / 200) + 1) / 2; // oscila entre 0 y 1
+  const brillo = (Math.sin(Date.now() / 200) + 1) / 2;
 
   ctx.shadowColor = "#fde047";
   ctx.shadowBlur = 8 + brillo * 12;
@@ -277,21 +375,23 @@ function dibujarParticulas() {
   particulas = particulas.filter(p => p.vida > 0);
 }
 
-function dibujar() {
+function animar() {
   dibujarTablero();
+  dibujarObstaculos();
   dibujarComida();
   dibujarSerpiente();
   dibujarParticulas();
-}
-
-setInterval(() => {
-  if (enMarcha) mover();
-}, VELOCIDAD);
-
-function animar() {
-  dibujar();
   requestAnimationFrame(animar);
 }
 
-reiniciar();
+// ---------- Arranque ----------
+
+const mejorGlobal = Math.max(...Object.keys(MODOS).map(leerMejor));
+metas.forEach(meta => {
+  if (mejorGlobal >= Number(meta.dataset.meta)) abrirMeta(meta);
+});
+
+prepararPartida("infinito");
+terminado = true; // no se juega hasta elegir en el menú
+menuInicial();
 animar();
