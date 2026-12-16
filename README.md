@@ -7,9 +7,9 @@ En desarrollo.
 
 - [x] Tablero y diseño inicial
 - [x] Movimiento con las flechas
-- [ ] Comida y puntuación
+- [x] Comida y puntuación
 - [ ] Choques y reinicio
-- [ ] Récords
+- [x] Récords
 - [ ] Niveles de dificultad
 
 ## Cómo ejecutarlo
