@@ -6,10 +6,11 @@ El clásico juego de la serpiente hecho con HTML, CSS y JavaScript, sin librerí
 En desarrollo.
 
 - [x] Tablero y diseño inicial
-- [ ] Movimiento con las flechas
+- [x] Movimiento con las flechas
 - [ ] Comida y puntuación
 - [ ] Choques y reinicio
 - [ ] Récords
+- [ ] Niveles de dificultad
 
 ## Cómo ejecutarlo
 1. Descarga o clona el repositorio.
