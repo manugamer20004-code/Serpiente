@@ -10,7 +10,7 @@ En desarrollo.
 - [x] Comida y puntuación
 - [x] Choques y reinicio
 - [x] Récords
-- [ ] Niveles de dificultad
+- [x] Niveles de dificultad
 
 ## Cómo ejecutarlo
 1. Descarga o clona el repositorio.
