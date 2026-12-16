@@ -9,16 +9,41 @@
 </head>
 <body>
 
-  <main class="contenedor">
-    <h1>🐍 SNAKE GAME</h1>
-    <p class="subtitulo">El clásico juego de la serpiente</p>
+   <div class="juego">
+    <aside class="panel">
+      <h2>Marcador</h2>
+      <p class="etiqueta">Puntos</p>
+      <p class="numero" id="puntos">0</p>
+      <p class="etiqueta">Mejor</p>
+      <p class="numero" id="mejor">0</p>
+    </aside>
 
-    <div class="tablero-contenedor">
-      <canvas id="tablero" width="400" height="400"></canvas>
-    </div>
+    <main class="contenedor">
+      <h1>🐍 SNAKE GAME</h1>
+      <p class="subtitulo">El clásico juego de la serpiente</p>
 
-    <p class="instrucciones">Prepárate para jugar</p>
-  </main>
+      <div class="tablero-contenedor">
+        <canvas id="tablero" width="400" height="400"></canvas>
+      </div>
+
+      <p class="instrucciones">Prepárate para jugar</p>
+    </main>
+
+    <aside class="panel">
+      <h2>Récords</h2>
+      <ul class="metas">
+        <li data-meta="10">🔒 10 luciérnagas</li>
+        <li data-meta="20">🔒 20 luciérnagas</li>
+        <li data-meta="50">🔒 50 luciérnagas</li>
+        <li data-meta="100">🔒 100 luciérnagas</li>
+        <li data-meta="200">🔒 200 luciérnagas</li>
+        <li data-meta="500">🔒 500 luciérnagas</li>
+        <li data-meta="1000">🔒 1000 luciérnagas</li>
+        <li data-meta="1500">🔒 1500 luciérnagas</li>
+        <li data-meta="2000">🔒 2000 luciérnagas</li>
+      </ul>
+    </aside>
+  </div>
 
   <script src="game.js"></script>
 </body>
