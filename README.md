@@ -1,2 +1,16 @@
-# Serpiente
-Juego de la serpiente clásico mejorado con niveles y récords.
+# 🐍 Snake Game
+
+El clásico juego de la serpiente hecho con HTML, CSS y JavaScript, sin librerías.
+
+## Estado
+En desarrollo.
+
+- [x] Tablero y diseño inicial
+- [ ] Movimiento con las flechas
+- [ ] Comida y puntuación
+- [ ] Choques y reinicio
+- [ ] Récords
+
+## Cómo ejecutarlo
+1. Descarga o clona el repositorio.
+2. Abre `index.html` en el navegador.
