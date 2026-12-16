@@ -22,8 +22,15 @@
       <h1>🐍 SNAKE GAME</h1>
       <p class="subtitulo">El clásico juego de la serpiente</p>
 
-      <div class="tablero-contenedor">
+        <div class="tablero-contenedor">
         <canvas id="tablero" width="400" height="400"></canvas>
+
+        <div class="menu" id="menu" hidden>
+          <h2 id="menu-titulo">¡Has chocado!</h2>
+          <p id="menu-texto"></p>
+          <button id="btn-reiniciar">Jugar de nuevo</button>
+          <button id="btn-salir" class="secundario">Dejar de jugar</button>
+        </div>
       </div>
 
       <p class="instrucciones">Prepárate para jugar</p>

@@ -4,16 +4,15 @@ const textoPuntos = document.getElementById("puntos");
 const textoMejor = document.getElementById("mejor");
 const instrucciones = document.querySelector(".instrucciones");
 const metas = document.querySelectorAll(".metas li");
+const menu = document.getElementById("menu");
+const menuTitulo = document.getElementById("menu-titulo");
+const menuTexto = document.getElementById("menu-texto");
+const btnReiniciar = document.getElementById("btn-reiniciar");
+const btnSalir = document.getElementById("btn-salir");
 
 const CELDA = 20;
 const CELDAS = canvas.width / CELDA;
 const VELOCIDAD = 150; // milisegundos entre pasos
-
-const serpiente = [
-  { x: 10, y: 10 },
-  { x: 9, y: 10 },
-  { x: 8, y: 10 }
-];
 
 const TECLAS = {
   ArrowUp: { x: 0, y: -1 },
@@ -22,26 +21,37 @@ const TECLAS = {
   ArrowRight: { x: 1, y: 0 }
 };
 
-let direccion = { x: 1, y: 0 };
-let siguienteDireccion = direccion;
-let enMarcha = false;
+let serpiente, direccion, siguienteDireccion, comida;
+let puntos, enMarcha, terminado;
 let particulas = [];
-let comida = crearComida();
-let puntos = 0;
 let mejor = leerMejor();
 let audio;
-
-textoMejor.textContent = mejor;
 
 // Las metas ya logradas en otras partidas salen abiertas
 metas.forEach(meta => {
   if (mejor >= Number(meta.dataset.meta)) abrirMeta(meta);
 });
 
+function reiniciar() {
+  serpiente = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+  direccion = { x: 1, y: 0 };
+  siguienteDireccion = direccion;
+  comida = crearComida();
+  puntos = 0;
+  enMarcha = false;
+  terminado = false;
+  particulas = [];
+  textoPuntos.textContent = puntos;
+  textoMejor.textContent = mejor;
+  instrucciones.textContent = "Pulsa una flecha para empezar";
+  menu.hidden = true;
+}
+
 document.addEventListener("keydown", evento => {
   const nueva = TECLAS[evento.key];
   if (!nueva) return;
   evento.preventDefault(); // evita que la página haga scroll
+  if (terminado) return;
 
   // No puede dar media vuelta sobre sí misma
   const esOpuesta = nueva.x === -direccion.x && nueva.y === -direccion.y;
@@ -53,13 +63,35 @@ document.addEventListener("keydown", evento => {
   instrucciones.textContent = "¡Caza luciérnagas!";
 });
 
+btnReiniciar.addEventListener("click", reiniciar);
+
+btnSalir.addEventListener("click", () => {
+  menuTitulo.textContent = "¡Hasta pronto!";
+  menuTexto.textContent = `Tu mejor puntuación: ${mejor}`;
+  instrucciones.textContent = "Gracias por jugar";
+  btnSalir.hidden = true;
+  btnReiniciar.focus();
+});
+
 function mover() {
   direccion = siguienteDireccion;
   const cabeza = {
-    // Si sale por un lado, entra por el contrario
-    x: (serpiente[0].x + direccion.x + CELDAS) % CELDAS,
-    y: (serpiente[0].y + direccion.y + CELDAS) % CELDAS
+    x: serpiente[0].x + direccion.x,
+    y: serpiente[0].y + direccion.y
   };
+
+  const chocaPared =
+    cabeza.x < 0 || cabeza.x >= CELDAS || cabeza.y < 0 || cabeza.y >= CELDAS;
+  // La cola no cuenta porque se aparta en este mismo paso
+  const chocaCuerpo = serpiente
+    .slice(0, -1)
+    .some(p => p.x === cabeza.x && p.y === cabeza.y);
+
+  if (chocaPared || chocaCuerpo) {
+    morir();
+    return;
+  }
+
   serpiente.unshift(cabeza);
 
   if (comida && cabeza.x === comida.x && cabeza.y === comida.y) {
@@ -67,6 +99,18 @@ function mover() {
   } else {
     serpiente.pop();
   }
+}
+
+function morir() {
+  enMarcha = false;
+  terminado = true;
+  crearParticulas();
+  menuTitulo.textContent = "¡Has chocado!";
+  menuTexto.textContent = `Has cazado ${puntos} luciérnagas`;
+  instrucciones.textContent = "Fin de la partida";
+  btnSalir.hidden = false;
+  menu.hidden = false;
+  btnReiniciar.focus(); // con Enter se empieza otra vez
 }
 
 function sumarPunto() {
@@ -149,7 +193,6 @@ function dibujarTablero() {
   ctx.fillStyle = "#111827";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Dibujar cuadrícula
   ctx.strokeStyle = "#1f2937";
   ctx.lineWidth = 0.5;
 
@@ -187,7 +230,6 @@ function dibujarComida() {
 
 function dibujarSerpiente() {
   serpiente.forEach((parte, index) => {
-    // Cabeza diferente al cuerpo
     ctx.fillStyle = index === 0 ? "#4ade80" : "#22c55e";
     ctx.beginPath();
     ctx.roundRect(parte.x * CELDA + 1, parte.y * CELDA + 1, CELDA - 2, CELDA - 2, 5);
@@ -198,7 +240,6 @@ function dibujarSerpiente() {
 }
 
 function dibujarOjos(cabeza) {
-  // Centro de los ojos, adelantado hacia donde mira
   const x = cabeza.x * CELDA + CELDA / 2 + direccion.x * 4;
   const y = cabeza.y * CELDA + CELDA / 2 + direccion.y * 4;
 
@@ -217,7 +258,7 @@ function crearParticulas() {
       y: y,
       vx: (Math.random() - 0.5) * 4,
       vy: (Math.random() - 0.5) * 4,
-      vida: 1 // 1 = recién creada, 0 = desaparece
+      vida: 1
     });
   }
 }
@@ -243,15 +284,14 @@ function dibujar() {
   dibujarParticulas();
 }
 
-// La serpiente avanza a saltos
 setInterval(() => {
   if (enMarcha) mover();
 }, VELOCIDAD);
 
-// La pantalla se redibuja continuamente para que el efecto sea fluido
 function animar() {
   dibujar();
   requestAnimationFrame(animar);
 }
 
+reiniciar();
 animar();
