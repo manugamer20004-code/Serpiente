@@ -1,5 +1,9 @@
 const canvas = document.getElementById("tablero");
 const ctx = canvas.getContext("2d");
+const textoPuntos = document.getElementById("puntos");
+const textoMejor = document.getElementById("mejor");
+const instrucciones = document.querySelector(".instrucciones");
+const metas = document.querySelectorAll(".metas li");
 
 const CELDA = 20;
 const CELDAS = canvas.width / CELDA;
@@ -11,17 +15,28 @@ const serpiente = [
   { x: 8, y: 10 }
 ];
 
-let direccion = { x: 1, y: 0 };
-let siguienteDireccion = direccion;
-let enMarcha = false;
-let particulas = [];
-
 const TECLAS = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 }
 };
+
+let direccion = { x: 1, y: 0 };
+let siguienteDireccion = direccion;
+let enMarcha = false;
+let particulas = [];
+let comida = crearComida();
+let puntos = 0;
+let mejor = leerMejor();
+let audio;
+
+textoMejor.textContent = mejor;
+
+// Las metas ya logradas en otras partidas salen abiertas
+metas.forEach(meta => {
+  if (mejor >= Number(meta.dataset.meta)) abrirMeta(meta);
+});
 
 document.addEventListener("keydown", evento => {
   const nueva = TECLAS[evento.key];
@@ -35,16 +50,99 @@ document.addEventListener("keydown", evento => {
   if (nueva !== siguienteDireccion) crearParticulas();
   siguienteDireccion = nueva;
   enMarcha = true;
+  instrucciones.textContent = "¡Caza luciérnagas!";
 });
 
 function mover() {
   direccion = siguienteDireccion;
   const cabeza = {
-    x: serpiente[0].x + direccion.x,
-    y: serpiente[0].y + direccion.y
+    // Si sale por un lado, entra por el contrario
+    x: (serpiente[0].x + direccion.x + CELDAS) % CELDAS,
+    y: (serpiente[0].y + direccion.y + CELDAS) % CELDAS
   };
-  serpiente.unshift(cabeza); // añade la cabeza nueva
-  serpiente.pop();           // quita la cola
+  serpiente.unshift(cabeza);
+
+  if (comida && cabeza.x === comida.x && cabeza.y === comida.y) {
+    sumarPunto(); // no quitamos la cola: así crece
+  } else {
+    serpiente.pop();
+  }
+}
+
+function sumarPunto() {
+  puntos++;
+  textoPuntos.textContent = puntos;
+
+  if (puntos > mejor) {
+    mejor = puntos;
+    textoMejor.textContent = mejor;
+    guardarMejor();
+  }
+
+  comprobarMetas();
+  crearParticulas();
+  comida = crearComida();
+}
+
+function abrirMeta(meta) {
+  meta.textContent = meta.textContent.replace("🔒", "🏆");
+  meta.classList.add("conseguida");
+}
+
+function comprobarMetas() {
+  metas.forEach(meta => {
+    if (puntos === Number(meta.dataset.meta)) {
+      abrirMeta(meta);
+      tocarMelodia();
+    }
+  });
+}
+
+function tocarMelodia() {
+  audio = audio || new AudioContext();
+  const notas = [523, 659, 784, 1047]; // do, mi, sol, do
+
+  notas.forEach((frecuencia, i) => {
+    const inicio = audio.currentTime + i * 0.12;
+    const oscilador = audio.createOscillator();
+    const volumen = audio.createGain();
+
+    oscilador.type = "square";
+    oscilador.frequency.value = frecuencia;
+    volumen.gain.setValueAtTime(0.08, inicio);
+    volumen.gain.exponentialRampToValueAtTime(0.001, inicio + 0.2);
+
+    oscilador.connect(volumen);
+    volumen.connect(audio.destination);
+    oscilador.start(inicio);
+    oscilador.stop(inicio + 0.2);
+  });
+}
+
+function crearComida() {
+  const libres = [];
+  for (let x = 0; x < CELDAS; x++) {
+    for (let y = 0; y < CELDAS; y++) {
+      if (!serpiente.some(p => p.x === x && p.y === y)) libres.push({ x, y });
+    }
+  }
+  return libres[Math.floor(Math.random() * libres.length)];
+}
+
+function leerMejor() {
+  try {
+    return Number(localStorage.getItem("mejorSerpiente")) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function guardarMejor() {
+  try {
+    localStorage.setItem("mejorSerpiente", mejor);
+  } catch {
+    // si el navegador no deja guardar, el juego sigue igual
+  }
 }
 
 function dibujarTablero() {
@@ -66,6 +164,25 @@ function dibujarTablero() {
     ctx.lineTo(canvas.width, i * CELDA);
     ctx.stroke();
   }
+}
+
+function dibujarComida() {
+  if (!comida) return;
+  const brillo = (Math.sin(Date.now() / 200) + 1) / 2; // oscila entre 0 y 1
+
+  ctx.shadowColor = "#fde047";
+  ctx.shadowBlur = 8 + brillo * 12;
+  ctx.fillStyle = "#fef08a";
+  ctx.beginPath();
+  ctx.arc(
+    comida.x * CELDA + CELDA / 2,
+    comida.y * CELDA + CELDA / 2,
+    4 + brillo * 2,
+    0,
+    Math.PI * 2
+  );
+  ctx.fill();
+  ctx.shadowBlur = 0;
 }
 
 function dibujarSerpiente() {
@@ -121,6 +238,7 @@ function dibujarParticulas() {
 
 function dibujar() {
   dibujarTablero();
+  dibujarComida();
   dibujarSerpiente();
   dibujarParticulas();
 }
