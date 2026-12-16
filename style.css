@@ -1,0 +1,59 @@
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #0f172a;
+  font-family: 'Segoe UI', sans-serif;
+  color: white;
+}
+
+.contenedor {
+  text-align: center;
+  background: #1e293b;
+  padding: 30px;
+  border-radius: 20px;
+  border: 1px solid #334155;
+  box-shadow: 0 15px 40px rgba(0,0,0,0.4);
+}
+
+h1 {
+  color: #4ade80;
+  font-size: 32px;
+  letter-spacing: 3px;
+  margin-bottom: 10px;
+}
+
+.subtitulo {
+  color: #94a3b8;
+  margin-bottom: 25px;
+}
+
+.tablero-contenedor {
+  padding: 10px;
+  background: #0f172a;
+  border-radius: 12px;
+  border: 2px solid #22c55e;
+  box-shadow: 0 0 20px rgba(34,197,94,0.15);
+}
+
+canvas {
+  display: block;
+  background: #111827;
+  border-radius: 5px;
+  max-width: 100%;
+  height: auto;
+}
+
+.instrucciones {
+  color: #94a3b8;
+  margin-top: 20px;
+  font-size: 14px;
+}
