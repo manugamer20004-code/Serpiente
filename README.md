@@ -8,7 +8,7 @@ En desarrollo.
 - [x] Tablero y diseño inicial
 - [x] Movimiento con las flechas
 - [x] Comida y puntuación
-- [ ] Choques y reinicio
+- [x] Choques y reinicio
 - [x] Récords
 - [ ] Niveles de dificultad
 
